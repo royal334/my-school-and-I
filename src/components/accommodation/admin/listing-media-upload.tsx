@@ -1,10 +1,16 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/utils/supabase/client';
 import type { Unit } from './types';
 import { primaryBtnClass } from './classes';
+import {
+  prepareUploadFile,
+  UploadPreparationError,
+  videoLimitHint,
+} from '@/utils/lib/prepare-upload';
 
 function buildStoragePath(unitId: string, index: number, ext: string | undefined) {
   return `listings/${unitId}/${Date.now()}_${index}.${ext}`;
@@ -17,6 +23,26 @@ export function ListingMediaUpload({ unit }: { unit: Unit }) {
   const [uploaded, setUploaded] = useState(0);
   const [media, setMedia] = useState(unit.media);
 
+  const handleSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (selected.length === 0) return;
+
+    const accepted: File[] = [];
+    for (const file of selected) {
+      try {
+        accepted.push(await prepareUploadFile(file, { imagePreset: 'photo' }));
+      } catch (error) {
+        const message =
+          error instanceof UploadPreparationError
+            ? error.message
+            : `Could not prepare ${file.name}.`;
+        toast.error(message);
+      }
+    }
+    if (accepted.length > 0) setFiles(accepted);
+  };
+
   const handleUpload = async () => {
     if (files.length === 0) return;
     setUploading(true);
@@ -28,7 +54,7 @@ export function ListingMediaUpload({ unit }: { unit: Unit }) {
 
       const { error: upErr } = await supabase.storage
         .from('accommodation-media')
-        .upload(path, file);
+        .upload(path, file, { contentType: file.type });
 
       if (!upErr) {
         const { data: { user } } = await supabase.auth.getUser();
@@ -91,11 +117,13 @@ export function ListingMediaUpload({ unit }: { unit: Unit }) {
           type="file"
           accept="image/*,video/*"
           multiple
-          onChange={e => setFiles(Array.from(e.target.files || []))}
+          onChange={handleSelect}
           className="hidden"
         />
         <span className="text-[13px] font-medium text-primary-500">+ Add verified photos</span>
-        <span className="text-[11px] text-stone-500 dark:text-stone-300">These are the photos students will see</span>
+        <span className="text-[11px] text-stone-500 dark:text-stone-300">
+          These are the photos students will see · {videoLimitHint()}
+        </span>
       </label>
 
       {files.length > 0 && (

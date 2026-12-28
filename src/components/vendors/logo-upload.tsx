@@ -7,6 +7,10 @@ import { Upload, Loader2, X } from 'lucide-react';
 import Image from 'next/image';
 import { toast } from 'sonner';
 import Link from 'next/link';
+import {
+  prepareUploadFile,
+  UploadPreparationError,
+} from '@/utils/lib/prepare-upload';
 
 interface LogoUploadProps {
   vendorId: string;
@@ -32,42 +36,34 @@ export default function LogoUpload({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate
     if (!file.type.startsWith('image/')) {
       toast.error('Please upload an image file');
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('File size must be less than 5MB');
-      return;
-    }
-
-    // Preview
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPreview(reader.result as string);
-    };
-    reader.readAsDataURL(file);
-
-    // Upload
     setUploading(true);
     try {
-      const fileExt = file.name.split('.').pop();
+      const prepared = await prepareUploadFile(file, { imagePreset: 'avatar' });
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPreview(reader.result as string);
+      };
+      reader.readAsDataURL(prepared);
+
+      const fileExt = prepared.name.split('.').pop() || 'jpg';
       const fileName = `${vendorId}/logo.${fileExt}`;
 
-      // Delete old logo
       if (currentLogoUrl) {
         const oldPath = currentLogoUrl.split('/').slice(-2).join('/');
         await supabase.storage.from('vendor-logos').remove([oldPath]);
       }
 
-      // Upload new
       const { data, error } = await supabase.storage
         .from('vendor-logos')
-        .upload(fileName, file, {
+        .upload(fileName, prepared, {
           upsert: true,
-          contentType: file.type,
+          contentType: prepared.type,
         });
 
       if (error) throw error;
@@ -85,11 +81,16 @@ export default function LogoUpload({
 
       toast.success('Logo updated!');
       onUploadComplete(publicUrl);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Upload error:', error);
-      toast.error(error.message || 'Upload failed');
+      const message =
+        error instanceof UploadPreparationError || error instanceof Error
+          ? error.message
+          : 'Upload failed';
+      toast.error(message);
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 
@@ -187,7 +188,7 @@ export default function LogoUpload({
           </Button>
         </label>
         <p className="mt-2 text-xs text-muted-foreground">
-          Square image recommended. Max 5MB.
+          Square image recommended. Auto-compressed on upload.
         </p>
       </div>
     </div>

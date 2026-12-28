@@ -8,6 +8,10 @@ import { Upload, Loader2, X } from 'lucide-react';
 import Image from 'next/image';
 import { toast } from 'sonner';
 import Link from 'next/link';
+import {
+  prepareUploadFile,
+  UploadPreparationError,
+} from '@/utils/lib/prepare-upload';
 
 interface CoverImageUploadProps {
   vendorId: string;
@@ -33,43 +37,34 @@ export default function CoverImageUpload({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
     if (!file.type.startsWith('image/')) {
       toast.error('Please upload an image file');
       return;
     }
 
-    // Validate file size (5MB max)
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('File size must be less than 5MB');
-      return;
-    }
-
-    // Show preview
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPreview(reader.result as string);
-    };
-    reader.readAsDataURL(file);
-
-    // Upload
     setUploading(true);
     try {
-      const fileExt = file.name.split('.').pop();
+      const prepared = await prepareUploadFile(file, { imagePreset: 'photo' });
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPreview(reader.result as string);
+      };
+      reader.readAsDataURL(prepared);
+
+      const fileExt = prepared.name.split('.').pop() || 'jpg';
       const fileName = `${vendorId}/cover.${fileExt}`;
 
-      // Delete old cover if exists
       if (currentCoverUrl) {
         const oldPath = currentCoverUrl.split('/').slice(-2).join('/');
         await supabase.storage.from('vendor-images').remove([oldPath]);
       }
 
-      // Upload new cover
       const { data, error } = await supabase.storage
         .from('vendor-images')
-        .upload(fileName, file, {
+        .upload(fileName, prepared, {
           upsert: true,
-          contentType: file.type,
+          contentType: prepared.type,
         });
 
       if (error) throw error;
@@ -87,11 +82,16 @@ export default function CoverImageUpload({
 
       toast.success('Cover image updated!');
       onUploadComplete(publicUrl);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Upload error:', error);
-      toast.error(error.message || 'Upload failed');
+      const message =
+        error instanceof UploadPreparationError || error instanceof Error
+          ? error.message
+          : 'Upload failed';
+      toast.error(message);
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 
@@ -194,7 +194,7 @@ export default function CoverImageUpload({
           </Button>
         </label>
         <p className="mt-2 text-xs text-muted-foreground">
-          Recommended: 1200x400px. JPG, PNG or WebP. Max 5MB.
+          Recommended: 1200x400px. JPG, PNG or WebP. Auto-compressed on upload.
         </p>
       </div>
     </div>

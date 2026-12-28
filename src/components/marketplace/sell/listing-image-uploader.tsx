@@ -7,6 +7,10 @@ import { Button } from '@/components/ui/button';
 import { createClient } from '@/utils/supabase/client';
 import { MAX_LISTING_IMAGES } from '@/components/marketplace/constants';
 import { cn } from '@/lib/utils';
+import {
+  prepareUploadFile,
+  UploadPreparationError,
+} from '@/utils/lib/prepare-upload';
 
 interface ListingImageUploaderProps {
   listingId: string;
@@ -91,13 +95,30 @@ export function ListingImageUploader({ listingId, sellerId, onUploaded, isEditin
 
     for (let index = 0; index < files.length; index += 1) {
       const file = files[index];
-      const extension = file.name.split('.').pop() || 'jpg';
+
+      let prepared: File;
+      try {
+        prepared = await prepareUploadFile(file, { imagePreset: 'photo' });
+      } catch (error) {
+        const message =
+          error instanceof UploadPreparationError
+            ? error.message
+            : `Could not prepare ${file.name}.`;
+        toast.error(message);
+        setProgress(Math.round(((index + 1) / files.length) * 100));
+        continue;
+      }
+
+      const extension = prepared.name.split('.').pop() || 'jpg';
       // Unique path per upload so retries never collide with existing rows.
       const path = `listings/${sellerId}/${listingId}/${crypto.randomUUID()}.${extension}`;
 
       const { error } = await supabase.storage
         .from('marketplace-images')
-        .upload(path, file, { upsert: false });
+        .upload(path, prepared, {
+          upsert: false,
+          contentType: prepared.type,
+        });
 
       if (error) {
         toast.error(`Could not upload ${file.name}.`);
@@ -109,7 +130,7 @@ export function ListingImageUploader({ listingId, sellerId, onUploaded, isEditin
         const { error: insertError } = await supabase.from('marketplace_listing_images').insert({
           listing_id: listingId,
           file_path: publicUrl,
-          file_name: file.name,
+          file_name: prepared.name,
           display_order: existingCount + index,
           is_cover: existingCount + index === 0,
         });
@@ -156,7 +177,7 @@ export function ListingImageUploader({ listingId, sellerId, onUploaded, isEditin
             : 'Photo limit reached'}
         </p>
         <p className="m-0 text-[11px] text-muted-foreground">
-          First photo will be the cover image
+          First photo will be the cover · auto-compressed on upload
         </p>
       </label>
 

@@ -8,6 +8,10 @@ import { Upload, Loader2, X, Plus } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { toast } from 'sonner';
+import {
+  prepareUploadFile,
+  UploadPreparationError,
+} from '@/utils/lib/prepare-upload';
 
 interface GalleryUploadProps {
   vendorId: string;
@@ -46,26 +50,31 @@ export default function GalleryUpload({
 
     try {
       for (const file of files) {
-        // Validate file
         if (!file.type.startsWith('image/')) {
           toast.error(`${file.name} is not an image`);
           continue;
         }
 
-        if (file.size > 5 * 1024 * 1024) {
-          toast.error(`${file.name} exceeds 5MB`);
+        let prepared: File;
+        try {
+          prepared = await prepareUploadFile(file, { imagePreset: 'photo' });
+        } catch (error) {
+          const message =
+            error instanceof UploadPreparationError
+              ? error.message
+              : `Could not prepare ${file.name}`;
+          toast.error(message);
           continue;
         }
 
-        // Upload
         const timestamp = Date.now();
-        const fileExt = file.name.split('.').pop();
+        const fileExt = prepared.name.split('.').pop() || 'jpg';
         const fileName = `${vendorId}/gallery-${timestamp}-${Math.random().toString(36).slice(2)}.${fileExt}`;
 
         const { data, error } = await supabase.storage
           .from('vendor-images')
-          .upload(fileName, file, {
-            contentType: file.type,
+          .upload(fileName, prepared, {
+            contentType: prepared.type,
           });
 
         if (error) {
@@ -215,7 +224,7 @@ export default function GalleryUpload({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Recommended: 1200x800px. JPG, PNG or WebP. Max 5MB per image.
+        Recommended: 1200x800px. JPG, PNG or WebP. Auto-compressed on upload.
       </p>
     </div>
   );

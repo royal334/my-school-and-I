@@ -40,8 +40,11 @@ import {
   SEMESTER_NAMES,
   MATERIAL_TYPE_LABELS,
   MAX_FILE_SIZE_MB,
+  MAX_PDF_SOURCE_BYTES,
+  PDF_COMPRESS_THRESHOLD_BYTES,
 } from "@/utils/constants/constants";
 import { generateUniqueFileName } from "@/utils/lib";
+import { validatePdf } from "@/utils/lib/prepare-upload";
 
 interface Faculty {
   id: string;
@@ -93,8 +96,8 @@ const materialSubmissionSchema = z.object({
     )
     .refine(
       (value) =>
-        getUploadedFiles(value)[0]?.size <= MAX_FILE_SIZE_MB * 1024 * 1024,
-      `File size must not exceed ${MAX_FILE_SIZE_MB}MB`,
+        getUploadedFiles(value)[0]?.size <= MAX_PDF_SOURCE_BYTES,
+      `File size must not exceed ${MAX_PDF_SOURCE_BYTES / (1024 * 1024)}MB`,
     ),
 });
 
@@ -170,13 +173,18 @@ export default function SubmitMaterialPage() {
       }
 
       const selectedFile = data.file[0];
-      const uniqueFileName = generateUniqueFileName(selectedFile.name);
+      if (selectedFile.size > PDF_COMPRESS_THRESHOLD_BYTES) {
+        toast.loading("Compressing PDF...", { position: "top-center" });
+      }
+      const preparedFile = await validatePdf(selectedFile);
+
+      const uniqueFileName = generateUniqueFileName(preparedFile.name);
       const filePath = `${session.user.id}/${uniqueFileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from("material-submissions")
-        .upload(filePath, selectedFile, {
-          contentType: selectedFile.type,
+        .upload(filePath, preparedFile, {
+          contentType: preparedFile.type,
           upsert: false,
           cacheControl: "3600",
         });
@@ -194,8 +202,8 @@ export default function SubmitMaterialPage() {
           department_id: data.department,
           level: parseInt(data.level, 10),
           file_path: filePath,
-          file_name: selectedFile.name,
-          file_size: selectedFile.size,
+          file_name: preparedFile.name,
+          file_size: preparedFile.size,
           status: "pending",
         });
 
@@ -485,7 +493,7 @@ export default function SubmitMaterialPage() {
                       drag and drop
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      PDF only (MAX {MAX_FILE_SIZE_MB}MB)
+                      PDF only · auto-compressed over 10MB · max {MAX_FILE_SIZE_MB}MB
                     </p>
                   </div>
                   <input

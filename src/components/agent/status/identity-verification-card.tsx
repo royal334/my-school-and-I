@@ -15,6 +15,10 @@ import {
 import { DocUploadField } from '../apply/doc-upload-field';
 import { usePostHogAnalytics } from '@/hooks/posthog-events';
 import { POSTHOG_EVENTS } from '@/utils/constants/constants';
+import {
+  prepareUploadFile,
+  UploadPreparationError,
+} from '@/utils/lib/prepare-upload';
 
 export function IdentityVerificationCard() {
   const router = useRouter();
@@ -38,9 +42,23 @@ export function IdentityVerificationCard() {
     setError('');
 
     try {
+      let prepared: File;
+      try {
+        prepared = await prepareUploadFile(file, {
+          imagePreset: 'document',
+          maxPdfBytes: 5 * 1024 * 1024,
+        });
+      } catch (prepError) {
+        throw new Error(
+          prepError instanceof UploadPreparationError
+            ? prepError.message
+            : 'Could not prepare your document.',
+        );
+      }
+
       const formData = new FormData();
       formData.set('id_type', idType);
-      formData.set('id_document', file);
+      formData.set('id_document', prepared);
 
       const res = await fetch('/api/agent/profile/verification', {
         method: 'POST',

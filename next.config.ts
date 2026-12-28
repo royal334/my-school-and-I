@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
     },
     proxyClientMaxBodySize: "50mb",
   },
+  // Keep compress-pdf external so Ghostscript binary resolution (__dirname / import.meta.url) works.
+  serverExternalPackages: ["compress-pdf"],
+  outputFileTracingIncludes: {
+    "/api/compress-pdf": ["./node_modules/compress-pdf/bin/**"],
+    "/api/materials/upload": ["./node_modules/compress-pdf/bin/**"],
+  },
   images: {
     remotePatterns: [
       {

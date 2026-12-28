@@ -3,7 +3,15 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { isUserAdmin, isUserModerator } from "@/utils/supabase/queries";
 import { generateUniqueFileName } from "@/utils/lib/index";
-import { MAX_FILE_SIZE } from "@/utils/constants/constants";
+import {
+  MAX_FILE_SIZE,
+  MAX_PDF_SOURCE_BYTES,
+  PDF_COMPRESS_THRESHOLD_BYTES,
+} from "@/utils/constants/constants";
+import { compress } from "compress-pdf";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
   try {
@@ -74,6 +82,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (fileSize > MAX_FILE_SIZE) {
+      return NextResponse.json(
+        { error: `File size must not exceed ${MAX_FILE_SIZE / 1024 / 1024}MB` },
+        { status: 400 },
+      );
+    }
+
     let filePath = preUploadedPath;
 
     if (file) {
@@ -85,11 +100,35 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Validate file size
-      if (file.size > MAX_FILE_SIZE) {
+      if (file.size > MAX_PDF_SOURCE_BYTES) {
         return NextResponse.json(
           {
-            error: `File size must not exceed ${MAX_FILE_SIZE / 1024 / 1024}MB`,
+            error: `PDF must be ${MAX_PDF_SOURCE_BYTES / 1024 / 1024}MB or smaller before compression`,
+          },
+          { status: 400 },
+        );
+      }
+
+      let uploadBody: File | Uint8Array = file;
+      if (file.size > PDF_COMPRESS_THRESHOLD_BYTES) {
+        const compressed = await compress(new Uint8Array(await file.arrayBuffer()), {
+          resolution: "ebook",
+          targetSize: MAX_FILE_SIZE,
+          returnOriginalIfLarger: true,
+          signal: request.signal,
+          timeout: 55_000,
+        });
+        const bytes = new Uint8Array(compressed);
+        if (bytes.length < file.size) {
+          uploadBody = bytes;
+          fileSize = bytes.length;
+        }
+      }
+
+      if (fileSize > MAX_FILE_SIZE) {
+        return NextResponse.json(
+          {
+            error: `PDF must not exceed ${MAX_FILE_SIZE / 1024 / 1024}MB, even after compression`,
           },
           { status: 400 },
         );
@@ -102,8 +141,8 @@ export async function POST(request: NextRequest) {
       // Upload file to Supabase Storage
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from("materials")
-        .upload(filePath, file, {
-          contentType: file.type,
+        .upload(filePath, uploadBody, {
+          contentType: "application/pdf",
           upsert: false,
         });
 

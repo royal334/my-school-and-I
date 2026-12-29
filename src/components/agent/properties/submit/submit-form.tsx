@@ -14,6 +14,11 @@ import { cn } from "@/lib/utils";
 import { requestPageLoader } from "@/components/providers/page-loader";
 import { usePostHogAnalytics } from "@/hooks/posthog-events";
 import { POSTHOG_EVENTS } from "@/utils/constants/constants";
+import { toast } from "sonner";
+import {
+  prepareUploadFile,
+  UploadPreparationError,
+} from "@/utils/lib/prepare-upload";
 
 const EMPTY_PROPERTY: PropertyFormData = {
   property_name: "",
@@ -116,10 +121,27 @@ export function SubmitForm() {
     setStep((s) => s + 1);
   }
 
-  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(e.target.files || []).slice(0, 10);
-    setFiles(selected);
-    setPreviews(selected.map((f) => URL.createObjectURL(f)));
+    e.target.value = "";
+    if (selected.length === 0) return;
+
+    const accepted: File[] = [];
+    for (const file of selected) {
+      try {
+        accepted.push(await prepareUploadFile(file, { imagePreset: "photo" }));
+      } catch (error) {
+        const message =
+          error instanceof UploadPreparationError
+            ? error.message
+            : `Could not prepare ${file.name}.`;
+        toast.error(message);
+      }
+    }
+
+    previews.forEach((url) => URL.revokeObjectURL(url));
+    setFiles(accepted);
+    setPreviews(accepted.map((f) => URL.createObjectURL(f)));
   }
 
   async function handleUpload() {
@@ -144,7 +166,7 @@ export function SubmitForm() {
 
       const { error: uploadError } = await supabase.storage
         .from("accommodation-media")
-        .upload(path, file);
+        .upload(path, file, { contentType: file.type });
 
       if (!uploadError && user) {
         await supabase.from("accommodation_media").insert({

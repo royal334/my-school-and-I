@@ -5,10 +5,20 @@
 // FILE UPLOAD LIMITS
 // ============================================================
 
-export const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB in bytes
+export const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB in bytes (max uploaded/stored PDF)
 export const MAX_FILE_SIZE_MB = 50;
 export const ALLOWED_FILE_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tiff", ".ico", ".webp"];
 export const ALLOWED_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/gif", "image/bmp", "image/tiff", "image/ico", "image/webp"];
+
+/** PDFs above this are auto-compressed before upload; must fit under MAX_FILE_SIZE afterwards. */
+export const PDF_COMPRESS_THRESHOLD_BYTES = 10 * 1024 * 1024;
+/** Largest PDF accepted for upload before compression. */
+export const MAX_PDF_SOURCE_BYTES = 50 * 1024 * 1024;
+
+/** Accommodation / listing videos — typical phone walkthroughs, no re-encode. */
+export const MAX_VIDEO_UPLOAD_BYTES = 100 * 1024 * 1024;
+export const MAX_VIDEO_UPLOAD_MB = 100;
+export const MAX_VIDEO_DURATION_SECONDS = 120;
 
 // ============================================================
 // DOWNLOAD LIMITS

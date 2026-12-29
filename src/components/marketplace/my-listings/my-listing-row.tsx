@@ -3,13 +3,14 @@ import { Badge } from '@/components/ui/badge';
 import { getCategoryEmoji, getStatusTone } from '@/components/marketplace/constants';
 import { formatPrice } from '@/components/marketplace/format';
 import { ListingStatusActions } from '@/components/marketplace/my-listings/listing-status-actions';
-import type { OwnedListing } from '@/components/marketplace/types';
+import type { OwnedListing, SellerSlots } from '@/components/marketplace/types';
 
 interface MyListingRowProps {
   listing: OwnedListing;
+  slots: SellerSlots;
 }
 
-export function MyListingRow({ listing }: MyListingRowProps) {
+export function MyListingRow({ listing, slots }: MyListingRowProps) {
   const statusConfig = getStatusTone(listing.status);
 
   return (
@@ -57,7 +58,7 @@ export function MyListingRow({ listing }: MyListingRowProps) {
         </div>
       </div>
 
-      <ListingStatusActions listingId={listing.id} status={listing.status} />
+      <ListingStatusActions listingId={listing.id} status={listing.status} slots={slots} />
     </div>
   );
 }

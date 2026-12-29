@@ -8,8 +8,13 @@ import { Card, CardBody } from './card';
 import { SectionTitle } from './section-title';
 import { MATERIAL_TYPE_OPTIONS } from './constants';
 import { formatBytes } from './utils';
-import { MAX_FILE_SIZE_MB } from '@/utils/constants/constants';
+import {
+  MAX_FILE_SIZE_MB,
+  MAX_PDF_SOURCE_BYTES,
+  PDF_COMPRESS_THRESHOLD_BYTES,
+} from '@/utils/constants/constants';
 import { generateUniqueFileName } from '@/utils/lib';
+import { validatePdf } from '@/utils/lib/prepare-upload';
 import { createClient } from '@/utils/supabase/client';
 import type { AdminMaterialCourse } from './types';
 
@@ -59,8 +64,8 @@ export function UploadTab({
       setFile(null);
       return;
     }
-    if (selected.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
-      setError(`File size must not exceed ${MAX_FILE_SIZE_MB}MB`);
+    if (selected.size > MAX_PDF_SOURCE_BYTES) {
+      setError(`File size must not exceed ${MAX_PDF_SOURCE_BYTES / (1024 * 1024)}MB`);
       setFile(null);
       return;
     }
@@ -93,14 +98,19 @@ export function UploadTab({
       } = await supabase.auth.getUser();
       if (!user) throw new Error('You must be signed in to upload');
 
-      const uniqueName = generateUniqueFileName(file.name);
+      if (file.size > PDF_COMPRESS_THRESHOLD_BYTES) {
+        setProgress(20);
+      }
+      const preparedFile = await validatePdf(file);
+
+      const uniqueName = generateUniqueFileName(preparedFile.name);
       storagePath = `materials/${courseId}/${uniqueName}`;
 
       setProgress(30);
 
       const { error: uploadError } = await supabase.storage
         .from('materials')
-        .upload(storagePath, file, {
+        .upload(storagePath, preparedFile, {
           contentType: 'application/pdf',
           upsert: false,
           cacheControl: '3600',
@@ -115,8 +125,8 @@ export function UploadTab({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           filePath: storagePath,
-          fileSize: file.size,
-          fileName: file.name,
+          fileSize: preparedFile.size,
+          fileName: preparedFile.name,
           courseId,
           title: title.trim(),
           type,
@@ -168,7 +178,9 @@ export function UploadTab({
                   </span>{' '}
                   or drag it here
                 </p>
-                <p className="mt-0.5 text-[11px] text-stone-400">PDF only · max {MAX_FILE_SIZE_MB}MB</p>
+                <p className="mt-0.5 text-[11px] text-stone-400">
+                  PDF only · auto-compressed over 10MB · max {MAX_FILE_SIZE_MB}MB
+                </p>
                 <input
                   id="material-file"
                   type="file"

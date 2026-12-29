@@ -40,7 +40,9 @@ export function PhotosStep({
         />
         <ImageIcon className="size-7 text-primary" />
         <p className="text-sm font-medium text-primary">Add photos (up to 10)</p>
-        <p className="text-xs text-muted-foreground">First photo = cover image</p>
+        <p className="text-xs text-muted-foreground">
+          First photo = cover · images auto-compressed · videos max 100MB / 2 min
+        </p>
       </label>
 
       {previews.length > 0 && (

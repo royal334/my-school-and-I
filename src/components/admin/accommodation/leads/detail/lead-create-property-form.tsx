@@ -287,7 +287,7 @@ export function LeadCreatePropertyForm({
                 + Choose photos or videos
               </span>
               <span className="text-[11px] text-muted-foreground">
-                Select one or more files
+                Images auto-compressed · videos max 100MB / 2 min
               </span>
             </label>
 

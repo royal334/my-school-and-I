@@ -2,6 +2,12 @@
 
 import { createClient } from '@/utils/supabase/client';
 import { useState } from 'react';
+import { toast } from 'sonner';
+import {
+  prepareUploadFile,
+  UploadPreparationError,
+  videoLimitHint,
+} from '@/utils/lib/prepare-upload';
 
 export function PhotosStep({
   submissionId,
@@ -16,9 +22,30 @@ export function PhotosStep({
   const [uploaded, setUploaded] = useState(0);
   const [done, setDone] = useState(false);
 
-  const handleFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(e.target.files || []);
-    setFiles(prev => [...prev, ...selected].slice(0, 10));
+    e.target.value = '';
+    if (selected.length === 0) return;
+
+    const remaining = Math.max(0, 10 - files.length);
+    const batch = selected.slice(0, remaining);
+    const accepted: File[] = [];
+
+    for (const file of batch) {
+      try {
+        accepted.push(await prepareUploadFile(file, { imagePreset: 'photo' }));
+      } catch (error) {
+        const message =
+          error instanceof UploadPreparationError
+            ? error.message
+            : `Could not prepare ${file.name}.`;
+        toast.error(message);
+      }
+    }
+
+    if (accepted.length > 0) {
+      setFiles((prev) => [...prev, ...accepted].slice(0, 10));
+    }
   };
 
   const removeFile = (i: number) => {
@@ -40,7 +67,7 @@ export function PhotosStep({
 
       const { error: uploadError } = await supabase.storage
         .from('accommodation-media')
-        .upload(path, file);
+        .upload(path, file, { contentType: file.type });
 
       if (!uploadError) {
         await supabase.from('accommodation_media').insert({
@@ -99,7 +126,9 @@ export function PhotosStep({
         <p className="text-sm font-medium text-primary">
           Tap to add photos or videos
         </p>
-        <p className="text-[11px] text-muted-foreground">JPG, PNG, MP4 — max 10 files</p>
+        <p className="text-[11px] text-muted-foreground">
+          JPG, PNG, MP4 — max 10 files · images auto-compressed · {videoLimitHint()}
+        </p>
       </label>
 
       {files.length > 0 && (

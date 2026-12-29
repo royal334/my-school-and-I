@@ -20,12 +20,15 @@ import { Upload, FileText, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   MAX_FILE_SIZE_MB,
+  MAX_PDF_SOURCE_BYTES,
+  PDF_COMPRESS_THRESHOLD_BYTES,
   MATERIAL_TYPES,
   MATERIAL_TYPE_LABELS,
 } from "@/utils/constants/constants";
 import axios from "axios";
 import { createClient } from "@/utils/supabase/client";
 import { generateUniqueFileName } from "@/utils/lib";
+import { validatePdf } from "@/utils/lib/prepare-upload";
 
 import { UploadFormProps, UploadFormValues } from "@/utils/types";
 
@@ -66,7 +69,12 @@ export default function UploadForm({ courses }: UploadFormProps) {
       } = await supabase.auth.getSession();
       if (!session) throw new Error("You must be logged in to upload");
 
-      const uniqueFileName = generateUniqueFileName(selectedFile.name);
+      if (selectedFile.size > PDF_COMPRESS_THRESHOLD_BYTES) {
+        toast.loading("Compressing PDF...", { id: "upload-progress" });
+      }
+      const preparedFile = await validatePdf(selectedFile);
+
+      const uniqueFileName = generateUniqueFileName(preparedFile.name);
       const storagePath = `materials/${data.courseId}/${uniqueFileName}`;
 
       // 1. Upload directly to Supabase Storage using axios to track progress
@@ -74,14 +82,14 @@ export default function UploadForm({ courses }: UploadFormProps) {
       const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
       const storageUrl = `${supabaseUrl}/storage/v1/object/materials/${storagePath}`;
 
-      await axios.post(storageUrl, selectedFile, {
+      await axios.post(storageUrl, preparedFile, {
         headers: {
           apikey: supabaseKey,
           Authorization: `Bearer ${session.access_token}`,
-          "Content-Type": selectedFile.type,
+          "Content-Type": preparedFile.type,
         },
         onUploadProgress: (progressEvent) => {
-          const total = progressEvent.total || selectedFile.size;
+          const total = progressEvent.total || preparedFile.size;
           const percentCompleted = Math.round(
             (progressEvent.loaded * 100) / total,
           );
@@ -100,8 +108,8 @@ export default function UploadForm({ courses }: UploadFormProps) {
       // 2. Call API to create database record
       const response = await axios.post("/api/materials/upload", {
         filePath: filePath,
-        fileSize: selectedFile.size,
-        fileName: selectedFile.name,
+        fileSize: preparedFile.size,
+        fileName: preparedFile.name,
         courseId: data.courseId,
         title: data.title,
         type: data.type,
@@ -166,7 +174,7 @@ export default function UploadForm({ courses }: UploadFormProps) {
                       drag and drop
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      PDF only (MAX. {MAX_FILE_SIZE_MB}MB)
+                      PDF only · auto-compressed over 10MB · max {MAX_FILE_SIZE_MB}MB
                     </p>
                   </div>
                   <input
@@ -181,8 +189,8 @@ export default function UploadForm({ courses }: UploadFormProps) {
                           files[0]?.type === "application/pdf" ||
                           "Only PDF files are allowed",
                         maxSize: (files) =>
-                          files[0]?.size <= MAX_FILE_SIZE_MB * 1024 * 1024 ||
-                          `File size must not exceed ${MAX_FILE_SIZE_MB}MB`,
+                          files[0]?.size <= MAX_PDF_SOURCE_BYTES ||
+                          `File size must not exceed ${MAX_PDF_SOURCE_BYTES / (1024 * 1024)}MB`,
                       },
                     })}
                   />

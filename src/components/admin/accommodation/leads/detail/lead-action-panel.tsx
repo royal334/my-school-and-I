@@ -16,6 +16,7 @@ import {
 import { SectionTitle } from '@/components/admin/accommodation/section-title';
 import { createClient } from '@/utils/supabase/client';
 import type { LeadAction, LeadDetail } from '@/components/admin/accommodation/types';
+import { prepareUploadFile } from '@/utils/lib/prepare-upload';
 import {
   ACTION_TRIGGER_CLASS,
   AVAILABLE_ACTIONS,
@@ -69,27 +70,27 @@ async function uploadVerifiedPhotos(unitId: string, propertyId: string, files: F
   } = await supabase.auth.getUser();
 
   for (let i = 0; i < files.length; i++) {
-    const file = files[i];
-    const ext = file.name.split('.').pop();
+    const prepared = await prepareUploadFile(files[i], { imagePreset: 'photo' });
+    const ext = prepared.name.split('.').pop();
     const path = `listings/${unitId}/${Date.now()}_${i}.${ext}`;
 
     const { error: upErr } = await supabase.storage
       .from('accommodation-media')
-      .upload(path, file);
-    if (upErr) throw new Error(`Failed to upload ${file.name}`);
+      .upload(path, prepared, { contentType: prepared.type });
+    if (upErr) throw new Error(`Failed to upload ${files[i].name}`);
 
     const { error: dbErr } = await supabase.from('accommodation_media').insert({
       unit_id: unitId,
       property_id: propertyId,
       file_path: path,
-      file_name: file.name,
-      file_type: file.type.startsWith('video/') ? 'video' : 'image',
+      file_name: prepared.name,
+      file_type: prepared.type.startsWith('video/') ? 'video' : 'image',
       media_source: 'verified',
       display_order: i,
       is_cover: i === 0,
       uploaded_by: user?.id ?? null,
     });
-    if (dbErr) throw new Error(`Failed to save ${file.name} in the library`);
+    if (dbErr) throw new Error(`Failed to save ${files[i].name} in the library`);
   }
 }
 

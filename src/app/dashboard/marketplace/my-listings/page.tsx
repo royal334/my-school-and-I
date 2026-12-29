@@ -57,7 +57,9 @@ export default async function MyListingsPage({ searchParams }: PageProps) {
         {visible.length === 0 ? (
           <MyListingsEmptyState status={status} />
         ) : (
-          visible.map((listing) => <MyListingRow key={listing.id} listing={listing} />)
+          visible.map((listing) => (
+            <MyListingRow key={listing.id} listing={listing} slots={slots} />
+          ))
         )}
       </div>
     </div>

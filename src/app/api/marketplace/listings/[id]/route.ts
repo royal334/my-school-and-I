@@ -2,6 +2,7 @@
 import { createClient } from '@/utils/supabase/server';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { getListingExpiryDate, getListingSlotAllowance } from '@/utils/lib/marketplace-listings';
 
 // GET /api/marketplace/listings/[id]
 export async function GET(
@@ -167,6 +168,26 @@ export async function PATCH(
     if (location !== undefined) updates.location = location;
     if (is_urgent !== undefined) updates.is_urgent = is_urgent;
     if (status !== undefined) {
+      // Relisting a non-active listing (e.g. expired or archived) consumes an
+      // active-listing slot and starts a fresh 30-day lifetime, just like POST.
+      if (status === 'active' && existing.status !== 'active') {
+        const { availableSlots, maxListings } = await getListingSlotAllowance(supabase, user.id);
+
+        if (availableSlots <= 0) {
+          return NextResponse.json(
+            {
+              error: 'listing_limit_reached',
+              message: `You have reached your limit of ${maxListings} active listings.`,
+              max_listings: maxListings,
+            },
+            { status: 403 }
+          );
+        }
+
+        updates.expires_at = getListingExpiryDate();
+        updates.sold_at = null;
+      }
+
       updates.status = status;
       if (status === 'sold') updates.sold_at = new Date().toISOString();
     }

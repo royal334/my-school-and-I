@@ -3,6 +3,7 @@ import { createClient } from '@/utils/supabase/server';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { shuffle } from '@/utils/lib';
+import { getListingExpiryDate, getListingSlotAllowance } from '@/utils/lib/marketplace-listings';
 
 const CATEGORIES = [
   'electronics', 'books', 'fashion', 'furniture',
@@ -177,15 +178,7 @@ export async function POST(request: Request) {
     }
 
     // Check slot availability
-    const { data: slotData } = await supabase
-      .from('marketplace_slot_usage')
-      .select('available_slots, max_listings, active_listings')
-      .eq('user_id', user.id)
-      .single();
-
-    // If no seller profile row exists yet, they have full slots
-    const availableSlots = slotData?.available_slots ?? 3;
-    const maxListings = slotData?.max_listings ?? 3;
+    const { availableSlots, maxListings } = await getListingSlotAllowance(supabase, user.id);
 
     if (availableSlots <= 0) {
       return NextResponse.json(
@@ -231,7 +224,7 @@ export async function POST(request: Request) {
         seller_type: profile?.account_type === 'vendor' ? 'vendor' : 'student',
         vendor_id,
         status: 'active',
-        expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+        expires_at: getListingExpiryDate(),
       })
       .select()
       .single();

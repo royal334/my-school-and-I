@@ -177,7 +177,7 @@ export async function POST(request: Request) {
       operating_hours: operating_hours || null,
       description,
       services,
-      is_approved: true, // Pending admin approval
+      is_approved: true, // Vendors are auto-approved on creation
       subscription_tier: 'basic',
     });
 

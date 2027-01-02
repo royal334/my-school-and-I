@@ -50,7 +50,7 @@ export default async function SubscriptionPage() {
     : 0;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="max-w-4xl space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-3xl" style={{ fontFamily: "var(--font-display)" }}>Subscription</h1>

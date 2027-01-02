@@ -33,23 +33,27 @@ import {
   Store,
   User,
   House,
+  Gift,
+  Trophy,
 } from "lucide-react";
 import Link from "next/link";
 import axios from "axios";
 import { CampusMeLogo } from "@/components/brand/logo";
 
-const baseNavItems = [
+const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/dashboard/materials", icon: BookOpen, label: "Materials library" },
-  {href:"/dashboard/accommodation", icon: House, label: "Accommodation"},
+  { href: "/dashboard/accommodation", icon: House, label: "Accommodation" },
   { href: "/dashboard/market", icon: Store, label: "Market" },
+  { href: "/dashboard/referrals", icon: Gift, label: "Referrals" },
+  { href: "/leaderboard", icon: Trophy, label: "Leaderboard" },
   { href: "/dashboard/notifications", icon: MessageSquare, label: "Notifications" },
   { href: "/dashboard/announcements", icon: Bell, label: "Announcements" },
   { href: "/dashboard/profile", icon: User, label: "Profile" },
   { href: "/dashboard/settings", icon: Settings, label: "Settings" },
 ];
 
-export function AppSidebar() {
+export function AppSidebar(_props?: { isApprovedAmbassador?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -64,6 +68,7 @@ export function AppSidebar() {
 
   const isActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
+    if (href === "/leaderboard") return pathname === "/leaderboard";
     if (href === '/dashboard/market') {
       return ['/dashboard/market', '/dashboard/vendors', '/dashboard/marketplace'].some(
         base => pathname === base || pathname.startsWith(`${base}/`),
@@ -98,7 +103,7 @@ export function AppSidebar() {
               Your hub
             </p>
             <SidebarMenu className="space-y-1">
-              {baseNavItems.map(({ href, icon: Icon, label }) => {
+              {navItems.map(({ href, icon: Icon, label }) => {
                 const active = isActive(href);
 
                 return (

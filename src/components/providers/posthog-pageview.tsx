@@ -49,6 +49,24 @@ export default function PostHogPageview() {
         });
       }
 
+      if (pathname === '/leaderboard' || pathname.startsWith('/leaderboard/')) {
+        posthog.capture('page_leaderboard_viewed', {
+          path: pathname,
+        });
+      }
+
+      if (pathname.includes('/dashboard/referrals')) {
+        posthog.capture('page_referrals_viewed', {
+          path: pathname,
+        });
+      }
+
+      if (pathname.includes('/admin/referrals')) {
+        posthog.capture('page_admin_referrals_viewed', {
+          path: pathname,
+        });
+      }
+
       if (pathname.includes('/dashboard')) {
         posthog.capture('page_dashboard_viewed', {
           path: pathname,

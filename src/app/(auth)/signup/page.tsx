@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -34,6 +34,8 @@ import { POSTHOG_EVENTS } from "@/utils/constants/constants";
 type Faculty = { id: string; name: string };
 type Department = { id: string; name: string; faculty_id: string };
 
+const REFERRAL_STORAGE_KEY = "cm_ref";
+
 export default function SignupPage() {
   const router = useRouter();
   const { track } = usePostHogAnalytics();
@@ -43,6 +45,7 @@ export default function SignupPage() {
   const [loadingData, setLoadingData] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [referralCode, setReferralCode] = useState<string | null>(null);
 
   const {
     register,
@@ -76,6 +79,25 @@ defaultValues: {
     ? allDepartments.filter((department) => department.faculty_id === selectedFaculty)
     : [];
 
+  // Capture ?ref=CODE landing on /signup directly (in addition to /join?ref=CODE).
+  // We keep it in localStorage as a fallback; the server reads the httpOnly cookie.
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const ref = params.get("ref");
+      if (ref && /^[A-Za-z0-9-]{4,32}$/.test(ref.trim())) {
+        const normalized = ref.trim().toUpperCase();
+        localStorage.setItem(REFERRAL_STORAGE_KEY, normalized);
+        setReferralCode(normalized);
+      } else {
+        const stored = localStorage.getItem(REFERRAL_STORAGE_KEY);
+        if (stored) setReferralCode(stored);
+      }
+    } catch {
+      // ignore storage/read errors
+    }
+  }, []);
+
   // Load faculties and departments once on mount
   useEffect(() => {
     const load = async () => {
@@ -106,7 +128,7 @@ defaultValues: {
       const response = await fetch("/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, ref: referralCode ?? undefined }),
       });
 
       const result = await response.json().catch(() => null);
@@ -121,7 +143,10 @@ defaultValues: {
         faculty: data.faculty,
         department: data.department,
         is_new_student: data.is_new_student,
+        referral_attributed: Boolean(result?.referralAttributed),
       });
+
+      try { localStorage.removeItem(REFERRAL_STORAGE_KEY); } catch {}
 
       toast.success(
         result?.requiresEmailConfirmation
@@ -153,6 +178,9 @@ defaultValues: {
           <CardDescription className="dark:text-muted-foreground">
             Join Campus&Me and have your campus life in one place
           </CardDescription>
+          {referralCode ? (
+            <p className="text-xs text-primary mt-1">Referral code applied.</p>
+          ) : null}
         </CardHeader>
         <form onSubmit={handleSubmit(onSubmit)}>
           <CardContent className="space-y-4">

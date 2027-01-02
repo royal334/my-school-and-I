@@ -1,9 +1,11 @@
-import { cookies } from "next/headers";
+﻿import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { getCachedFacultiesDepartments } from "@/utils/cache";
 import { signupServerSchema } from "@/lib/validations/signup";
+import { REFERRAL_COOKIE_NAME, referralCookieOptions, normalizeReferralCode } from "@/utils/referrals/attribution";
+import { recordStudentSignupReferral } from "@/utils/referrals/record-signup";
 
 /**
  * Columns that the deployed schema is not guaranteed to have. If PostgREST
@@ -38,7 +40,8 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
-  const supabase = createClient(await cookies());
+  const cookieStore = await cookies();
+  const supabase = createClient(cookieStore);
   const admin = createAdminClient();
 
   try {
@@ -169,13 +172,45 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json(
+    // Student-only referral attribution (first-touch). The referral cookie was set
+    // by /join?ref=CODE (primary). As a fallback we also accept a validated ref
+    // passed in the signup body (captured client-side from the URL/localStorage).
+    // We record the referral row and the registration action at the same moment;
+    // failures are logged but do not block the student's signup.
+    const bodyRef = normalizeReferralCode((rawBody as any)?.ref);
+    const referralCode = cookieStore.get(REFERRAL_COOKIE_NAME)?.value || bodyRef;
+    let referralAttributed = false;
+    if (referralCode) {
+      try {
+        const result = await recordStudentSignupReferral({
+          admin,
+          refereeUserId: authData.user.id,
+          rawCode: referralCode,
+        });
+        referralAttributed = result.attributed;
+        if (!result.attributed) {
+          console.info("Signup referral not attributed:", result.reason);
+        }
+      } catch (referralError) {
+        console.error("Signup referral attribution failed:", referralError);
+      }
+    }
+
+    const response = NextResponse.json(
       {
         success: true,
         requiresEmailConfirmation: !authData.session,
+        referralAttributed,
       },
       { status: 201 },
     );
+
+    // Clear the referral cookie once we've attempted attribution for this signup.
+    if (cookieStore.get(REFERRAL_COOKIE_NAME)?.value || bodyRef) {
+      response.cookies.set({ ...referralCookieOptions(), value: "", maxAge: 0 });
+    }
+
+    return response;
   } catch (error: unknown) {
     console.error("Signup error:", error);
     return NextResponse.json(

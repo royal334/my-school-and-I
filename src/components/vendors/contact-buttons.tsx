@@ -22,6 +22,12 @@ export default function ContactButtons({
       contact_method: type,
     });
 
+    try {
+      localStorage.setItem('campusme_vendor_contacted', 'true');
+    } catch {
+      // ignore storage access errors
+    }
+
     // Track contact
     await fetch('/api/vendors/track-event', {
       method: 'POST',

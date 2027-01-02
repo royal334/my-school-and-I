@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { MaterialsContentProps } from "@/utils/types";
 import { Upload } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePostHogAnalytics } from "@/hooks/posthog-events";
+import { POSTHOG_EVENTS } from "@/utils/constants/constants";
 
 
 export default function MaterialsContent({
@@ -20,6 +22,23 @@ export default function MaterialsContent({
     new Date(profile.subscription_expires_at) > new Date();
 
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const { track } = usePostHogAnalytics();
+  const trackedRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("campusme_materials_viewed", "true");
+    } catch {
+      // ignore storage access errors
+    }
+    if (!trackedRef.current) {
+      trackedRef.current = true;
+      track(POSTHOG_EVENTS.materialsPageEngaged, {
+        materials_count: materials.length,
+        has_active_subscription: hasActiveSubscription,
+      });
+    }
+  }, [track, materials.length, hasActiveSubscription]);
 
   useEffect(() => {
     let active = true;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { MoreVertical, RotateCcw, Settings, User, LogOut } from 'lucide-react';
+import { MoreVertical, RotateCcw, Settings, User, LogOut, Trophy, Gift } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -83,6 +83,18 @@ export function MobileHeaderMenu({ hasVendor, isVendorAccount }: MobileHeaderMen
               <Link href="/dashboard/profile">
                 <User />
                 Profile
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/dashboard/referrals">
+                <Gift />
+                Referrals
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/leaderboard">
+                <Trophy />
+                Leaderboard
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>

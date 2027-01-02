@@ -3,7 +3,7 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { AdminSectionCard } from './admin-section-card';
 import { ADMIN_SECTIONS } from './constants';
 
-export function AdminHome() {
+export function AdminHome({ isSuperAdmin = false }: { isSuperAdmin?: boolean }) {
   return (
     <div className="min-h-screen bg-background">
       <header className="bg-primary-600 px-4 py-5 dark:bg-primary-800">
@@ -30,7 +30,7 @@ export function AdminHome() {
 
       <main className="mx-auto w-full max-w-3xl p-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          {ADMIN_SECTIONS.map((section) => (
+          {ADMIN_SECTIONS.filter((section) => isSuperAdmin || section.href !== '/admin/ambassadors').map((section) => (
             <AdminSectionCard key={section.href} section={section} />
           ))}
         </div>

@@ -114,7 +114,7 @@ export default function SecurityCard({ email }: SecurityCardProps) {
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 mt-4">
           <Lock className="h-5 w-5 text-destructive" />
           <h2 className="text-xl font-semibold">Security</h2>
         </div>

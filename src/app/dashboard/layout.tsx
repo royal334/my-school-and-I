@@ -68,6 +68,14 @@ export default async function Layout({ children }: { children: React.ReactNode }
     .select("role")
     .eq("user_id", user.id)
     .maybeSingle();
+  const { data: ambassadorRow } = await supabase
+    .from("ambassadors")
+    .select("status, demoted_at")
+    .eq("user_id", user.id)
+    .eq("status", "approved")
+    .is("demoted_at", null)
+    .maybeSingle();
+  const isApprovedAmbassador = !!ambassadorRow;
   const showVendorSidebar = isVendorAccount || (hasVendor && !isStudentToggle);
 
   return (
@@ -77,7 +85,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           {showVendorSidebar ? (
             <VendorSidebar userName={profile?.full_name || "User"} />
           ) : (
-            <AppSidebar />
+            <AppSidebar isApprovedAmbassador={isApprovedAmbassador} />
           )}
           <SidebarInset className="bg-background">
             <header className="flex h-16 shrink-0 items-center gap-2 border-b border-border bg-background/85 px-4 backdrop-blur-xl">

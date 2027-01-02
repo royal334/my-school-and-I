@@ -473,6 +473,21 @@ export const POSTHOG_EVENTS = {
   marketplaceContactSeller: "marketplace_contact_seller",
   marketplaceListingCreated: "marketplace_listing_created",
 
+  // Referrals / Leaderboard
+  referralLinkCopied: "referral_link_copied",
+  referralRulesViewed: "referral_rules_viewed",
+  leaderboardViewed: "leaderboard_viewed",
+  referralsPageViewed: "referrals_page_viewed",
+  referralSeasonCreated: "referral_season_created",
+  referralSeasonUpdated: "referral_season_updated",
+  referralTierCreated: "referral_tier_created",
+
+  // Profile / onboarding checklist
+  profileUpdated: "profile_updated",
+  matricNumberAdded: "matric_number_added",
+  materialsPageEngaged: "materials_page_engaged",
+  accommodationEmptyStateContactClicked: "accommodation_empty_state_contact_clicked",
+
   // Accommodation
   accommodationListingViewed: "accommodation_listing_viewed",
   accommodationSearchPerformed: "accommodation_search_performed",

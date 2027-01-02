@@ -564,15 +564,15 @@ export const studentMobileTourSteps: TourStep[] = [
   }),
   mobileStep({
     target: navTarget,
-    content: 'Use this bar to jump between Home, Materials, Accommodation, Market and Updates.',
+    content: 'Use this bar to jump between Home, Materials, Accommodation, Market and Announcements.',
     title: 'Navigate anywhere',
     route: '/dashboard',
     placement: 'top',
   }),
   mobileStep({
     target: bellTarget(),
-    content: 'Alerts now live in this bell, next to the menu. A dot on it means you have unread notifications.',
-    title: 'Your alert bell',
+    content: 'Notifications live in this bell, next to the menu. A dot on it means you have unread notifications.',
+    title: 'Your notification bell',
     route: '/dashboard',
     placement: 'bottom',
   }),

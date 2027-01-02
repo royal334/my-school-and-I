@@ -6,6 +6,7 @@ import ProfileForm from '@/components/profile/profile-form';
 import { AccommodationPayoutDetailsForm } from '@/components/profile/accommodation-payout-details-form';
 //import SubscriptionCard from '@/components/profile/subscription-card';
 import SecurityCard from '@/components/profile/security-card';
+import { ReferralCodeCard } from '@/components/referrals/referral-code-card';
 import { ArrowLeft, User } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -39,6 +40,12 @@ export default async function ProfilePage() {
     .select('role')
     .eq('user_id', user.id)
     .single();
+
+  const { data: referralCodes } = await supabase
+    .from('referral_codes')
+    .select('code, code_type, status, ambassador_campaign_id')
+    .eq('owner_user_id', user.id)
+    .order('created_at', { ascending: true });
 
   const { data: qualifyingReferral, error: referralError } = await createAdminClient()
     .from('accommodation_referrals')
@@ -107,6 +114,9 @@ export default async function ProfilePage() {
           email={user.email!}
           userId={user.id}
         />
+        <div className="mt-6">
+          <ReferralCodeCard codes={referralCodes || []} />
+        </div>
         {qualifyingReferral && (
           <div className="mt-6">
             <AccommodationPayoutDetailsForm

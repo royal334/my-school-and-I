@@ -12,13 +12,13 @@ import {
 
 import { cn } from '@/lib/utils';
 
-export function MobileBottomNav() {
+export function MobileBottomNav(_props?: { isApprovedAmbassador?: boolean }) {
   const navItems = [
     { href: "/dashboard", icon: LayoutDashboard, label: "Home" },
     { href: "/dashboard/materials", icon: BookOpen, label: "Materials" },
-    {href:"/dashboard/accommodation", icon: House, label: "Accommodation"},
+    { href: "/dashboard/accommodation", icon: House, label: "Stay" },
     { href: '/dashboard/market', icon: Store, label: 'Market' },
-    { href: '/dashboard/announcements', icon: Megaphone, label: 'Updates' },
+    { href: '/dashboard/announcements', icon: Megaphone, label: 'Alerts' },
   ];
   const pathname = usePathname();
 
@@ -39,6 +39,10 @@ export function MobileBottomNav() {
       return ['/dashboard/market', '/dashboard/vendors', '/dashboard/marketplace'].some(
         base => pathname === base || pathname.startsWith(`${base}/`),
       );
+    }
+
+    if (href === '/dashboard/announcements') {
+      return pathname === href || pathname.startsWith(`${href}/`);
     }
 
     return pathname === href || pathname.startsWith(`${href}/`);

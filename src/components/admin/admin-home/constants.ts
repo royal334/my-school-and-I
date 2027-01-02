@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { BookOpen, Building2, Store, UserRound, WalletCards } from 'lucide-react';
+import { BookOpen, Building2, Gift, ShieldAlert, Store, Trophy, UserRound, WalletCards } from 'lucide-react';
 
 export interface AdminSection {
   href: string;
@@ -46,5 +46,33 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     description: 'Review student submissions, publish uploads and curate the library.',
     icon: BookOpen,
     features: ['Submissions', 'Library', 'Uploads', 'Stats'],
+  },
+  {
+    href: '/admin/ambassadors',
+    title: 'Ambassador program (dormant)',
+    description: 'Historical ambassador campaigns/records. The ambassador program is currently dormant; the referral loop is active.',
+    icon: Gift,
+    features: ['Dormant', 'Historical records', 'Super admin'],
+  },
+  {
+    href: '/admin/referrals',
+    title: 'Referral loop',
+    description: 'Manage loop seasons, point values and leaderboard prize tiers.',
+    icon: Trophy,
+    features: ['Seasons', 'Points', 'Prize tiers', 'Leaderboard'],
+  },
+  {
+    href: '/admin/referrals/fraud',
+    title: 'Referral fraud review',
+    description: 'Review automated fraud signals, confirm or dismiss flags and release held rewards.',
+    icon: ShieldAlert,
+    features: ['Signals', 'Hold / release', 'Backfill'],
+  },
+  {
+    href: '/admin/referrals/payouts',
+    title: 'Reward payouts',
+    description: 'Unified payable queue and CSV export for ambassador rewards and loop prizes.',
+    icon: WalletCards,
+    features: ['Payable queue', 'CSV export', 'Record paid'],
   },
 ];

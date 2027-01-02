@@ -19,6 +19,8 @@ import { createClient } from "@/utils/supabase/client";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { usePostHogAnalytics } from "@/hooks/posthog-events";
+import { POSTHOG_EVENTS } from "@/utils/constants/constants";
 
 interface ProfileFormProps {
   profile: any;
@@ -28,6 +30,7 @@ interface ProfileFormProps {
 
 const profileSchema = z.object({
   full_name: z.string().min(1, "Full name is required"),
+  matric_number: z.string().optional().nullable(),
   phone_number: z
     .string()
     .optional()
@@ -53,8 +56,10 @@ export default function ProfileForm({
 }: ProfileFormProps) {
   const router = useRouter();
   const supabase = createClient();
+  const { track } = usePostHogAnalytics();
 
   const [loading, setLoading] = useState(false);
+  const canEditMatric = !profile?.matric_number?.trim();
 
   const {
     register,
@@ -66,6 +71,7 @@ export default function ProfileForm({
     resolver: zodResolver(profileSchema),
     defaultValues: {
       full_name: profile?.full_name || "",
+      matric_number: profile?.matric_number || "",
       phone_number: profile?.phone_number || "",
       level: profile?.level?.toString() || "",
       bio: profile?.bio || "",
@@ -79,18 +85,34 @@ export default function ProfileForm({
     setLoading(true);
 
     try {
+      const updates: Record<string, any> = {
+        full_name: data.full_name,
+        phone_number: data.phone_number || null,
+        level: parseInt(data.level),
+        bio: data.bio || null,
+        updated_at: new Date().toISOString(),
+      };
+
+      if (canEditMatric) {
+        const matric = data.matric_number?.trim();
+        updates.matric_number = matric ? matric : null;
+      }
+
       const { error } = await supabase
         .from("profiles")
-        .update({
-          full_name: data.full_name,
-          phone_number: data.phone_number || null,
-          level: parseInt(data.level),
-          bio: data.bio || null,
-          updated_at: new Date().toISOString(),
-        })
+        .update(updates)
         .eq("id", userId);
 
       if (error) throw error;
+
+      track(POSTHOG_EVENTS.profileUpdated, {
+        has_phone: Boolean(data.phone_number?.trim()),
+        has_bio: Boolean(data.bio?.trim()),
+        level: parseInt(data.level),
+      });
+      if (canEditMatric && data.matric_number?.trim()) {
+        track(POSTHOG_EVENTS.matricNumberAdded);
+      }
 
       toast.success("Profile updated successfully!");
       router.refresh();
@@ -201,17 +223,20 @@ export default function ProfileForm({
               <p className="text-xs text-muted-foreground">Email cannot be changed</p>
             </div>
 
-            {/* Matric Number (Read-only) */}
+            {/* Matric Number */}
             <div className="space-y-2">
               <Label htmlFor="matric_number">Matric/Reg Number</Label>
               <Input
                 id="matric_number"
-                value={profile?.matric_number || "N/A"}
-                disabled
-                className="bg-muted cursor-not-allowed"
+                placeholder="Enter your matric/reg number"
+                {...register("matric_number")}
+                disabled={!canEditMatric}
+                className={!canEditMatric ? "bg-muted cursor-not-allowed" : ""}
               />
               <p className="text-xs text-muted-foreground">
-                Matric/Reg number cannot be changed
+                {canEditMatric
+                  ? "You can add your matric/reg number now. Once saved, it cannot be changed."
+                  : "Matric/Reg number cannot be changed"}
               </p>
             </div>
           </div>

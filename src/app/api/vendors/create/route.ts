@@ -118,7 +118,7 @@ export async function POST(request: Request) {
         logo_url: logo_url || null,
         cover_image_url: cover_image_url || null,
         gallery_images: gallery_images || [],
-        is_approved: true, // Pending admin approval
+        is_approved: true, // Vendors are auto-approved on creation
         subscription_tier: 'basic',
       })
       .select()

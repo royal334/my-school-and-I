@@ -17,5 +17,11 @@ export default async function AdminPage() {
   if (!user) redirect('/login');
   if (!(await isUserAdmin(user.id, supabase))) redirect('/dashboard');
 
-  return <AdminHome />;
+  const { data: roleRow } = await supabase
+    .from('admin_roles')
+    .select('role')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  return <AdminHome isSuperAdmin={roleRow?.role === 'super_admin'} />;
 }
